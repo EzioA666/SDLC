@@ -425,7 +425,10 @@
                     <div class="results-card" id="resultsCard" style="display:none;">
                         <div class="results-head">
                             <span class="results-title" id="resultsTitle">Results</span>
-                            <span class="results-meta" id="resultsMeta"></span>
+                            <div style="display:flex; align-items:center; gap:0.75rem;">
+                                <span class="results-meta" id="resultsMeta"></span>
+                                <button id="favBtn" class="btn btn-login" type="button" style="display:none; padding: 0.25rem 0.9rem; font-size: var(--text-xs);" onclick="saveCurrentFavorite(event)">Save Favorite</button>
+                            </div>
                         </div>
                         <table id="resultsTable">
                             <thead>
@@ -663,7 +666,10 @@
     </footer>
 
     <script>
-        /* ===== Auth panel ===== */
+        const API_BASE = 'http://127.0.0.1:5000';
+        let currentBestOffer = null;
+        let currentFavoriteId = null;
+
         /* Persistent storage with in-memory fallback (sandboxed iframes, private browsing) */
         const storage = (() => {
             try {
@@ -681,20 +687,6 @@
         })();
 
         const authPanel = document.getElementById('authPanel');
-
-        if (storage.getItem('token')) {
-            authPanel.innerHTML = `
-                <span class="user-chip">Signed in as <strong>${storage.getItem('username')}</strong></span>
-                <button class="btn btn-logout" onclick="executeLogout()">Logout</button>
-            `;
-        } else {
-            authPanel.innerHTML = `
-                <button class="btn btn-login" onclick="window.location.href='login.html'">Log In</button>
-                <button class="btn btn-signup" onclick="window.location.href='signup.html'">Sign Up</button>
-            `;
-        }
-
-        const API_BASE = 'http://127.0.0.1:5000';
 
         function executeLogout() {
             const token = storage.getItem('token');
@@ -737,7 +729,24 @@
         }
 
         if (storage.getItem('token')) {
+            authPanel.innerHTML = `
+                <a href="profile.html" class="user-chip" style="text-decoration: none;" title="Open Profile">
+                    Signed in as <strong>${storage.getItem('username')}</strong>
+                </a>
+                <a href="profile.html" class="btn btn-login">Profile</a>
+                <button class="btn btn-logout" onclick="executeLogout()">Logout</button>
+            `;
             loadSearchHistory();
+        } else {
+            authPanel.innerHTML = `
+                <button class="btn btn-login" onclick="window.location.href='login.html'">Log In</button>
+                <button class="btn btn-signup" onclick="window.location.href='signup.html'">Sign Up</button>
+            `;
+        }
+
+        function quickSearch(term) {
+            document.getElementById('skuInput').value = term;
+            executeSearch();
         }
 
         function executeSearch() {
@@ -764,7 +773,8 @@
             const controller = new AbortController();
             const timeout = setTimeout(() => controller.abort(), 10000);
             fetch(`${API_BASE}/api/search?sku=` + encodeURIComponent(input), {
-                headers,
+                method: 'GET',
+                headers: headers,
                 signal: controller.signal
             })
                 .then(res => res.ok ? res.json() : Promise.reject(res.status))
@@ -783,30 +793,6 @@
                     status.textContent = 'Error: No results found or backend unreachable on port 5000.';
                     card.style.display = 'none';
                 });
-        }
-
-        /* ===== Search ===== */
-        function quickSearch(term) {
-            document.getElementById('skuInput').value = term;
-            executeSearch();
-        }
-
-        function hashString(s) {
-            let h = 0;
-            for (let i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) >>> 0; }
-            return h;
-        }
-
-        /* Demo fallback so the UI is presentable before the scraper layer is live */
-        function demoResults(query) {
-            const h = hashString(query.toLowerCase().trim());
-            const base = 140 + (h % 220) + 0.99;
-            const stockx = Math.round((base + (h % 40)) * 100) / 100;
-            const goat = Math.round((base + ((h >> 4) % 55) - 12) * 100) / 100;
-            return [
-                { platform: 'StockX', price: stockx, url: 'https://stockx.com/search?query=' + encodeURIComponent(query) },
-                { platform: 'GOAT', price: goat, url: 'https://goat.com/search?query=' + encodeURIComponent(query) }
-            ];
         }
 
         function renderResults(rows, query, isDemo) {
@@ -849,46 +835,121 @@
             document.getElementById('savingsNote').innerHTML = (validPrices.length > 1 && worst > best)
                 ? 'Best price saves you <strong>$' + (worst - best).toFixed(2) + '</strong> vs. the highest listing.'
                 : '';
+
+            const favBtn = document.getElementById('favBtn');
+            const bestRow = rows.find(r => typeof r.price === 'number' && r.price === best) || rows[0];
+            if (storage.getItem('token') && !isDemo && bestRow) {
+                currentBestOffer = {
+                    query: query,
+                    lowest_price: bestRow.price || null,
+                    platform: bestRow.platform || null,
+                    url: bestRow.url || null
+                };
+                currentFavoriteId = null;
+                favBtn.style.display = 'inline-flex';
+                setFavButtonState(false);
+                syncFavoriteState(query);
+            } else if (favBtn) {
+                currentBestOffer = null;
+                currentFavoriteId = null;
+                favBtn.style.display = 'none';
+            }
+
             card.style.display = 'block';
             status.textContent = isDemo ? 'Backend offline — showing sample data.' : '';
             status.className = isDemo ? '' : 'ok';
             card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
 
-        function executeSearch() {
-            const input = document.getElementById('skuInput').value.trim();
-            const status = document.getElementById('statusMessage');
-            const card = document.getElementById('resultsCard');
+        function setFavButtonState(isSaved) {
+            const btn = document.getElementById('favBtn');
+            if (!btn) return;
+            btn.disabled = false;
+            if (isSaved) {
+                btn.textContent = 'Saved ✓';
+                btn.title = 'Click to remove from favorites';
+                btn.style.borderColor = 'var(--color-success)';
+                btn.style.color = 'var(--color-success)';
+            } else {
+                btn.textContent = 'Save Favorite';
+                btn.title = 'Save to favorites';
+                btn.style.borderColor = '';
+                btn.style.color = '';
+            }
+        }
 
-            /* QA scenario: Error & Null — invalid input never crashes */
-            if (!input) {
-                status.textContent = 'Error: No results found. Please enter a valid SKU.';
-                status.className = '';
-                card.style.display = 'none';
+        function syncFavoriteState(query) {
+            const token = storage.getItem('token');
+            if (!token) return;
+
+            fetch(`${API_BASE}/api/favorites`, {
+                headers: { 'Authorization': 'Bearer ' + token }
+            })
+                .then(res => res.ok ? res.json() : Promise.reject(res.status))
+                .then(data => {
+                    if (!currentBestOffer || currentBestOffer.query.trim().toLowerCase() !== query.trim().toLowerCase()) {
+                        return;
+                    }
+                    const match = (data.favorites || []).find(
+                        item => (item.query || '').trim().toLowerCase() === query.trim().toLowerCase()
+                    );
+                    currentFavoriteId = match ? match.id : null;
+                    setFavButtonState(Boolean(match));
+                })
+                .catch(() => {});
+        }
+
+        function saveCurrentFavorite(event) {
+            if (event) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+
+            const token = storage.getItem('token');
+            if (!token || !currentBestOffer) return;
+
+            const btn = document.getElementById('favBtn');
+            btn.disabled = true;
+
+            if (currentFavoriteId !== null) {
+                btn.textContent = 'Removing...';
+                fetch(`${API_BASE}/api/favorites/${currentFavoriteId}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': 'Bearer ' + token }
+                })
+                    .then(res => res.ok ? res.json() : Promise.reject(res.status))
+                    .then(() => {
+                        currentFavoriteId = null;
+                        setFavButtonState(false);
+                    })
+                    .catch(() => {
+                        setFavButtonState(true);
+                    });
                 return;
             }
 
-            status.textContent = 'Querying StockX and GOAT…';
-            status.className = '';
-
-            const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), 10000);
-            fetch('http://127.0.0.1:5000/api/search?sku=' + encodeURIComponent(input), { signal: controller.signal })
+            btn.textContent = 'Saving...';
+            fetch(`${API_BASE}/api/favorites`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + token
+                },
+                body: JSON.stringify(currentBestOffer)
+            })
                 .then(res => res.ok ? res.json() : Promise.reject(res.status))
                 .then(data => {
-                    clearTimeout(timeout);
-                    if (Array.isArray(data.results) && data.results.length) {
-                        renderResults(data.results, input, false);
-                    } else {
-                        status.textContent = 'No results found for "' + input + '".';
-                        card.style.display = 'none';
-                    }
+                    currentFavoriteId = data.id;
+                    setFavButtonState(true);
                 })
                 .catch(() => {
-                    clearTimeout(timeout);
-                    status.textContent = 'Error: Backend connection failed or no results found. Ensure app.py is running on port 5000.';
-                    card.style.display = 'none';
+                    setFavButtonState(false);
                 });
+        }
+
+        const initialQuery = new URLSearchParams(window.location.search).get('q');
+        if (initialQuery) {
+            quickSearch(initialQuery);
         }
     </script>
 </body>

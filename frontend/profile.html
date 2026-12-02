@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile — SneakerCompare</title>
+    <link rel="preconnect" href="https://api.fontshare.com">
+    <link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-bg: #0a0f1c;
+            --color-surface: #101a2e;
+            --color-surface-2: #16223c;
+            --color-border: #24314e;
+            --color-divider: #1b2740;
+            --color-text: #e8edf6;
+            --color-text-muted: #97a3b8;
+            --color-text-faint: #5d6b85;
+            --color-text-inverse: #0a0f1c;
+            --color-accent: #ff7a1a;
+            --color-accent-hover: #ff9147;
+            --color-accent-soft: rgba(255, 122, 26, 0.14);
+            --color-success: #4ade80;
+            --color-danger: #f87171;
+            --font-display: 'Clash Display', 'Satoshi', sans-serif;
+            --font-body: 'Satoshi', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            --radius-md: 0.625rem;
+            --radius-lg: 0.875rem;
+            --radius-xl: 1.25rem;
+            --radius-full: 9999px;
+        }
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            min-height: 100dvh;
+            font-family: var(--font-body);
+            color: var(--color-text);
+            background-color: var(--color-bg);
+            line-height: 1.6;
+        }
+        h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; }
+        .container { width: min(100% - 3rem, 1080px); margin-inline: auto; }
+
+        .nav {
+            position: sticky; top: 0; z-index: 50;
+            background: rgba(10, 15, 28, 0.85);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--color-divider);
+        }
+        .nav-inner {
+            display: flex; align-items: center; justify-content: space-between;
+            padding-block: 0.75rem;
+        }
+        .brand { display: flex; align-items: center; gap: 0.75rem; text-decoration: none; color: var(--color-text); }
+        .brand-mark {
+            width: 36px; height: 36px; border-radius: var(--radius-md);
+            background: var(--color-accent); color: var(--color-text-inverse);
+            display: grid; place-items: center;
+        }
+        .brand-name { font-family: var(--font-display); font-weight: 600; }
+        .brand-name em { font-style: normal; color: var(--color-accent); }
+        .nav-actions { display: flex; align-items: center; gap: 0.75rem; }
+
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center;
+            padding: 0.5rem 1.25rem; border-radius: var(--radius-full);
+            font-size: 0.875rem; font-weight: 700; text-decoration: none;
+            border: 1px solid var(--color-border); background: transparent;
+            color: var(--color-text); cursor: pointer;
+        }
+        .btn:hover { border-color: var(--color-accent); color: var(--color-accent); }
+        .btn-accent { background: var(--color-accent); color: var(--color-text-inverse); border-color: transparent; }
+        .btn-accent:hover { background: var(--color-accent-hover); color: var(--color-text-inverse); }
+        .btn-danger { color: var(--color-danger); border-color: rgba(248, 113, 113, 0.35); padding: 0.35rem 0.85rem; font-size: 0.75rem; }
+        .btn-danger:hover { border-color: var(--color-danger); color: var(--color-danger); }
+
+        .profile-header {
+            margin-top: 2.5rem; padding: 2rem;
+            background: var(--color-surface); border: 1px solid var(--color-border);
+            border-radius: var(--radius-xl);
+            display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1.5rem;
+        }
+        .profile-meta { color: var(--color-text-muted); font-size: 0.875rem; margin-top: 0.25rem; }
+        .stats-row { display: flex; gap: 2rem; }
+        .stat-box { text-align: center; }
+        .stat-num { font-family: var(--font-display); font-size: 1.75rem; font-weight: 700; color: var(--color-accent); }
+        .stat-lbl { font-size: 0.75rem; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+
+        .panel {
+            margin-top: 2rem; padding: 1.75rem;
+            background: var(--color-surface); border: 1px solid var(--color-border);
+            border-radius: var(--radius-xl);
+        }
+        .panel-head {
+            display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+            margin-bottom: 1.25rem;
+        }
+        .panel-head h2 { font-size: 1.25rem; }
+
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: 0.85rem 0.75rem; border-bottom: 1px solid var(--color-divider); }
+        th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--color-text-muted); }
+        tbody tr:last-child td { border-bottom: none; }
+        .price { font-family: var(--font-display); font-weight: 600; color: var(--color-success); }
+        .muted { color: var(--color-text-muted); font-size: 0.875rem; }
+        .action-links { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+        .link-orange { color: var(--color-accent); font-weight: 700; font-size: 0.875rem; text-decoration: none; }
+        .link-orange:hover { text-decoration: underline; }
+        .empty-state { color: var(--color-text-faint); font-size: 0.9rem; padding-block: 1rem; }
+
+        @media (max-width: 640px) {
+            th:nth-child(3), td:nth-child(3) { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <header class="nav">
+        <div class="container nav-inner">
+            <a class="brand" href="index.html">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/>
+                    </svg>
+                </span>
+                <span class="brand-name">Sneaker<em>Compare</em></span>
+            </a>
+            <div class="nav-actions">
+                <a class="btn" href="index.html">Back to Search</a>
+                <button class="btn" type="button" onclick="logout()">Logout</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container" style="padding-bottom: 4rem;">
+        <section class="profile-header">
+            <div>
+                <h1 id="profileUsername">Loading...</h1>
+                <p class="profile-meta" id="profileJoined"></p>
+            </div>
+            <div class="stats-row">
+                <div class="stat-box">
+                    <div class="stat-num" id="favCount">0</div>
+                    <div class="stat-lbl">Favorites</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-num" id="histCount">0</div>
+                    <div class="stat-lbl">Searches</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <h2>Saved Favorites</h2>
+            </div>
+            <div id="favoritesContainer"></div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <h2>Search History</h2>
+                <button class="btn btn-danger" type="button" onclick="clearHistory()">Clear History</button>
+            </div>
+            <div id="historyContainer"></div>
+        </section>
+    </main>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:5000';
+        const token = localStorage.getItem('token');
+
+        if (!token) {
+            window.location.href = 'login.html';
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function logout() {
+            fetch(`${API_BASE}/api/logout`, {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + token }
+            }).finally(() => {
+                localStorage.removeItem('token');
+                localStorage.removeItem('username');
+                window.location.href = 'index.html';
+            });
+        }
+
+        function loadProfile() {
+            fetch(`${API_BASE}/api/profile`, {
+                headers: { 'Authorization': 'Bearer ' + token }
+            })
+                .then(res => {
+                    if (res.status === 401) {
+                        localStorage.removeItem('token');
+                        localStorage.removeItem('username');
+                        window.location.href = 'login.html';
+                        return Promise.reject('unauthorized');
+                    }
+                    return res.ok ? res.json() : Promise.reject(res.status);
+                })
+                .then(data => {
+                    const p = data.profile;
+                    document.getElementById('profileUsername').textContent = p.username;
+                    document.getElementById('profileJoined').textContent = 'Member since ' + (p.created_at || '').split(' ')[0];
+                    document.getElementById('favCount').textContent = p.favorites.length;
+                    document.getElementById('histCount').textContent = p.history.length;
+
+                    renderFavorites(p.favorites);
+                    renderHistory(p.history);
+                })
+                .catch(() => {});
+        }
+
+        function renderFavorites(items) {
+            const container = document.getElementById('favoritesContainer');
+            if (!items.length) {
+                container.innerHTML = '<p class="empty-state">No saved sneakers yet. Run a search and click "Save Favorite" on any result.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Sneaker / SKU</th>
+                            <th>Saved Price</th>
+                            <th>Platform</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${items.map(item => `
+                            <tr>
+                                <td><strong>${escapeHtml(item.query)}</strong></td>
+                                <td class="price">${item.lowest_price ? '$' + Number(item.lowest_price).toFixed(2) : '—'}</td>
+                                <td class="muted">${escapeHtml(item.platform || '—')}</td>
+                                <td>
+                                    <div class="action-links">
+                                        <a class="link-orange" href="index.html?q=${encodeURIComponent(item.query)}">Live check →</a>
+                                        ${item.url ? `<a class="muted" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">Listing</a>` : ''}
+                                        <button class="btn btn-danger" type="button" onclick="removeFavorite(${item.id})">Remove</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function renderHistory(items) {
+            const container = document.getElementById('historyContainer');
+            if (!items.length) {
+                container.innerHTML = '<p class="empty-state">No search history recorded yet.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Query</th>
+                            <th>Lowest Price Seen</th>
+                            <th>Platform</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${items.map(item => `
+                            <tr>
+                                <td>${escapeHtml(item.query)}</td>
+                                <td class="price">${item.lowest_price ? '$' + Number(item.lowest_price).toFixed(2) : '—'}</td>
+                                <td class="muted">${escapeHtml(item.platform || '—')}</td>
+                                <td><a class="link-orange" href="index.html?q=${encodeURIComponent(item.query)}">Search again →</a></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function removeFavorite(favId) {
+            fetch(`${API_BASE}/api/favorites/${favId}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': 'Bearer ' + token }
+            }).then(() => loadProfile());
+        }
+
+        function clearHistory() {
+            fetch(`${API_BASE}/api/history`, {
+                method: 'DELETE',
+                headers: { 'Authorization': 'Bearer ' + token }
+            }).then(() => loadProfile());
+        }
+
+        loadProfile();
+    </script>
+</body>
+</html>

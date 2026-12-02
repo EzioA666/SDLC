@@ -46,6 +46,17 @@ def init_db():
                 searched_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             );
+
+            CREATE TABLE IF NOT EXISTS favorites (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                query TEXT NOT NULL,
+                lowest_price REAL,
+                platform TEXT,
+                url TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
         """)
 
 
@@ -131,3 +142,55 @@ def get_search_history(user_id: int, limit: int = 8):
 def clear_search_history(user_id: int):
     with get_connection() as conn:
         conn.execute("DELETE FROM search_history WHERE user_id = ?", (user_id,))
+
+def add_favorite(user_id: int, query: str, lowest_price=None, platform=None, url=None):
+    clean_query = query.strip()
+    if not clean_query:
+        return None
+    with get_connection() as conn:
+        conn.execute(
+            "DELETE FROM favorites WHERE user_id = ? AND LOWER(query) = LOWER(?)",
+            (user_id, clean_query)
+        )
+        cur = conn.execute(
+            "INSERT INTO favorites (user_id, query, lowest_price, platform, url) VALUES (?, ?, ?, ?, ?)",
+            (user_id, clean_query, lowest_price, platform, url)
+        )
+        return cur.lastrowid
+
+
+def remove_favorite(user_id: int, fav_id: int) -> bool:
+    with get_connection() as conn:
+        cur = conn.execute(
+            "DELETE FROM favorites WHERE id = ? AND user_id = ?",
+            (fav_id, user_id)
+        )
+        return cur.rowcount > 0
+
+
+def get_favorites(user_id: int):
+    with get_connection() as conn:
+        rows = conn.execute("""
+            SELECT id, query, lowest_price, platform, url, created_at
+            FROM favorites
+            WHERE user_id = ?
+            ORDER BY id DESC
+        """, (user_id,)).fetchall()
+        return [dict(r) for r in rows]
+
+
+def get_user_profile(user_id: int):
+    with get_connection() as conn:
+        user_row = conn.execute(
+            "SELECT id, username, created_at FROM users WHERE id = ?",
+            (user_id,)
+        ).fetchone()
+        if not user_row:
+            return None
+
+    return {
+        "username": user_row["username"],
+        "created_at": user_row["created_at"],
+        "favorites": get_favorites(user_id),
+        "history": get_search_history(user_id, limit=20)
+    }

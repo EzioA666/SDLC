@@ -146,3 +146,56 @@ def test_favorites_and_profile_endpoints(client):
     del_res = client.delete(f"/api/favorites/{fav_id}", headers=headers)
     assert del_res.status_code == 200
     assert len(client.get("/api/favorites", headers=headers).get_json()["favorites"]) == 0
+
+def test_health_endpoint(client):
+    res = client.get("/api/health")
+    assert res.status_code == 200
+    assert res.get_json()["status"] == "ok"
+
+
+def test_full_e2e_user_journey(client):
+    # 1. Signup and receive auto-login token
+    signup_res = client.post("/api/signup", json={"username": "e2e_user", "password": "strongpassword"})
+    assert signup_res.status_code == 201
+    token = signup_res.get_json()["token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 2. Execute two distinct authenticated searches
+    mock_yeezy = [{"platform": "GOAT", "price": 153.0, "size": "9", "url": "https://www.goat.com/sneakers/yeezy"}]
+    mock_jordan = [{"platform": "Stadium Goods", "price": 245.0, "size": "10", "url": "https://www.stadiumgoods.com/j4"}]
+
+    with patch("app.aggregate_prices", new=AsyncMock(return_value=mock_yeezy)):
+        assert client.get("/api/search?sku=Yeezy+Slide+Bone", headers=headers).status_code == 200
+
+    with patch("app.aggregate_prices", new=AsyncMock(return_value=mock_jordan)):
+        assert client.get("/api/search?sku=Jordan+4+Bred", headers=headers).status_code == 200
+
+    # 3. Save favorite
+    fav_res = client.post("/api/favorites", headers=headers, json={
+        "query": "Jordan 4 Bred",
+        "lowest_price": 245.0,
+        "platform": "Stadium Goods",
+        "url": "https://www.stadiumgoods.com/j4"
+    })
+    assert fav_res.status_code == 201
+    fav_id = fav_res.get_json()["id"]
+
+    # 4. Verify profile aggregates exact counters (1 favorite, 2 unique searches)
+    prof_res = client.get("/api/profile", headers=headers)
+    assert prof_res.status_code == 200
+    profile = prof_res.get_json()["profile"]
+    assert profile["username"] == "e2e_user"
+    assert len(profile["favorites"]) == 1
+    assert len(profile["history"]) == 2
+
+    # 5. Delete favorite and clear history
+    assert client.delete(f"/api/favorites/{fav_id}", headers=headers).status_code == 200
+    assert client.delete("/api/history", headers=headers).status_code == 200
+
+    updated_profile = client.get("/api/profile", headers=headers).get_json()["profile"]
+    assert len(updated_profile["favorites"]) == 0
+    assert len(updated_profile["history"]) == 0
+
+    # 6. Logout and confirm protected endpoints return 401
+    assert client.post("/api/logout", headers=headers).status_code == 200
+    assert client.get("/api/profile", headers=headers).status_code == 401
